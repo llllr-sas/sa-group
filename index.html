@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกม ปริศนาฟ้าผ่า</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c;
+            background: linear-gradient(135deg, #1f2937 0%, #0d121c 100%);
+        }
+        .container {
+            max-width: 960px;
+        }
+        /* Level Display Styling */
+        #level-visual-container {
+            display: flex;
+            flex-direction: column-reverse;
+            justify-content: flex-start;
+            height: 280px;
+            max-height: 40vh;
+            padding-left: 20px;
+            position: relative;
+        }
+        .level-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 12px;
+            font-size: 1.2rem;
+            color: #9ca3af;
+            transition: all 0.4s ease-in-out;
+            flex: 1;
+            position: relative;
+            z-index: 1;
+            min-height: 28px;
+        }
+        .level-row.active {
+            font-weight: bold;
+            color: #e5e7eb;
+            background: rgba(59,130,246,0.2);
+            border-radius: 9999px;
+            padding: 4px 8px;
+        }
+        .level-number {
+            width: 32px;
+            height: 32px;
+            background-color: #4b5563;
+            color: #d1d5db;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            transition: all 0.4s ease-in-out;
+        }
+        .level-row.active .level-number {
+            background-color: #3b82f6;
+            color: white;
+            transform: scale(1.2) translateY(-2px);
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.5);
+        }
+        .level-circle {
+            width: 24px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.4s ease-in-out;
+        }
+        .level-circle.active {
+            opacity: 1;
+            animation: pulse-green 1s infinite;
+        }
+        /* Base line for the level scale */
+        .level-base {
+            position: absolute;
+            bottom: 0;
+            left: 20px;
+            width: calc(100% - 20px);
+            height: 3px;
+            background-color: #6b7280;
+            z-index: 0;
+            border-radius: 9999px;
+        }
+
+        /* Lightning effect */
+        .lightning-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: transparent;
+            z-index: 999;
+            pointer-events: none;
+            transition: background-color 0.1s ease-in-out;
+        }
+        .lightning-overlay.flash {
+            background-color: rgba(255, 255, 102, 0.4);
+        }
+
+        /* Confetti effect (simple version) */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #fce18a;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: confetti-fall 2s ease-in-out forwards;
+        }
+        
+        /* Keyframes for confetti animation */
+        @keyframes confetti-fall {
+            0% { transform: translateY(-100px) rotateZ(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotateZ(720deg); opacity: 0; }
+        }
+
+        /* Timer Bar Styling */
+        #timer-bar-container {
+            position: relative;
+            width: 100%;
+            height: 32px;
+            background-color: #4b5563;
+            border-radius: 9999px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+        #timer-bar-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            background-color: #ef4444;
+            transition: width 1s linear;
+            border-radius: 9999px;
+            z-index: 1;
+        }
+        #timer-bar-text {
+            position: relative;
+            z-index: 2;
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Keyframes for animations */
+        @keyframes pulse-green {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in {
+            animation: fade-in 0.8s ease-out;
+        }
+
+        /* Mobile responsiveness for buttons */
+        @media (max-width: 640px) {
+            #choices-container button {
+                font-size: 1rem;
+                padding: 0.8rem;
+                margin-bottom: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 text-white">
+    <!-- Lightning effect overlay -->
+    <div id="lightning-overlay" class="lightning-overlay"></div>
+
+    <div id="app-container" class="bg-gray-800 rounded-3xl shadow-2xl p-6 md:p-10 w-full max-w-2xl text-center relative z-10 transition-all duration-500">
+        
+        <!-- Main Page Section (visible by default) -->
+        <div id="main-page" class="space-y-8 fade-in">
+            <h1 class="text-5xl md:text-6xl font-extrabold text-blue-400 mb-4 tracking-wide drop-shadow-lg">
+                องค์กรระหว่างประเทศ
+            </h1>
+            <h2 class="text-3xl font-bold text-gray-300">ทีมผู้จัดทำ</h2>
+            <div class="bg-slate-700 rounded-2xl p-6 shadow-xl text-center">
+                <ul class="text-gray-200 text-lg md:text-xl space-y-2">
+                    <li><span class="font-semibold text-blue-300">พรีเซนต์:</span> ด.ช.กฤษกร เติมสุข เลขที่1</li>
+                    <li><span class="font-semibold text-blue-300">หาคำถาม:</span> นายกันต์กวี กองวาจา เลขที่2</li>
+                    <li><span class="font-semibold text-blue-300">หาข้อมูล:</span> นายขอบคุณ พระกาย เลขที่3</li>
+                    <li><span class="font-semibold text-blue-300">ทำสไลด์:</span> ด.ช.ณรงค์กร รักษาภักดี เลขที่4</li>
+                    <li><span class="font-semibold text-blue-300">เขียนโปรแกรม:</span> นายธนกานต์ อรรคฮาต เลขที่5</li>
+                    <li><span class="font-semibold text-blue-300">พรีเซนต์:</span> ด.ช.ธนดล ฝ่ายแก้ว เลขที่6</li>
+                    <li><span class="font-semibold text-blue-300">พรีเซนต์:</span> ด.ช.ธนายุทธ โชติศิลสกุล เลขที่7</li>
+                    <li><span class="font-semibold text-blue-300">ตกแต่ง:</span> ด.ช.ธัญเทพ แก้วใส เลขที่8</li>
+                    <li><span class="font-semibold text-blue-300">พรีเซนต์:</span> ด.ช.ภาณุวัฒน์ นาไชยเพิ่ม เลขที่11</li>
+                    <li><span class="font-semibold text-blue-300">ทำสไลด์:</span> นายวชิราวุฒิ จิตต์ไตรรัตน์ เลขที่13</li>
+                    <li><span class="font-semibold text-blue-300">ทำมายแมพ:</span> ด.ช.ศิวัช เพิ่มพูล เลขที่18</li>
+                    <li><span class="font-semibold text-blue-300">พากย์:</span> นายสุกฤษฎิ์ เพชรฤาชา เลขที่19</li>
+                    <li><span class="font-semibold text-blue-300">ตกแต่ง:</span> นายวัทธิกร ทองเรียง เลขที่20</li>
+                </ul>
+            </div>
+            <button id="main-page-start-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition duration-300 transform hover:scale-105">
+                เริ่มเกม
+            </button>
+        </div>
+
+        <!-- Game Container Section (hidden by default) -->
+        <div id="game-container" class="hidden">
+            <!-- Game Title -->
+            <h1 class="text-4xl md:text-5xl font-bold text-blue-400 mb-2">
+                ปริศนาฟ้าผ่า <span class="text-yellow-400">⚡️</span>
+            </h1>
+
+            <!-- Audio for background music -->
+            <audio id="bg-sound" src="sounds/0831.mp3" loop preload="auto"></audio>
+            
+            <!-- Mute/Unmute toggle button and hint -->
+            <div class="flex justify-end items-center gap-2 mb-4">
+                <div id="unmute-hint" class="hidden text-sm text-gray-400 font-semibold">แตะเพื่อเปิดเสียง</div>
+                <button id="mute-toggle" class="bg-slate-600 hover:bg-slate-500 text-white text-sm font-semibold py-2 px-4 rounded-full">
+                    🔇 เสียงปิด
+                </button>
+            </div>
+            
+            <!-- Timer Display -->
+            <div class="text-xl mb-6 text-gray-400">
+                <span class="font-semibold">เวลา:</span>
+                <div id="timer-bar-container" class="mt-2">
+                    <div id="timer-bar-fill"></div>
+                    <span id="timer-bar-text">120 วินาที</span>
+                </div>
+            </div>
+
+            <!-- Game Info & UI -->
+            <div class="flex flex-col md:flex-row justify-start items-center mb-6 text-xl text-gray-400">
+                <div class="flex-1 text-left w-full md:w-auto mb-4 md:mb-0">
+                    <div id="level-visual-container"></div>
+                </div>
+            </div>
+
+            <!-- Question and Choices Area -->
+            <div id="game-area" class="space-y-6">
+                <div id="question-card" class="bg-slate-700 rounded-xl p-6 shadow-md">
+                    <p id="question-text" class="text-lg md:text-xl text-gray-200 font-medium"></p>
+                </div>
+                
+                <div id="choices-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Answer choice buttons will be dynamically added here -->
+                </div>
+            </div>
+
+            <!-- Message Area -->
+            <div id="message-area" class="mt-8">
+                <p id="game-message" class="text-xl font-bold text-gray-100"></p>
+            </div>
+            
+            <!-- Game Over / Win Modal -->
+            <div id="result-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div class="bg-gray-800 rounded-2xl p-8 m-4 max-w-md w-full text-center shadow-lg">
+                    <h2 id="result-title" class="text-3xl font-bold mb-4 text-blue-400"></h2>
+                    <p id="result-message" class="text-xl text-gray-200 mb-6"></p>
+                    <div class="flex flex-col md:flex-row gap-4 justify-center">
+                        <button id="play-again-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full transition duration-300">
+                            เล่นอีกครั้ง
+                        </button>
+                        <button id="back-to-main-button" class="bg-slate-600 hover:bg-slate-700 text-gray-200 font-bold py-3 px-8 rounded-full transition duration-300">
+                            กลับเมนูหลัก
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // All game variables and logic
+        const questions = [
+            { question: "องค์การสหประชาชาติ (UN) ก่อตั้งขึ้นเมื่อปีใด", choices: ["ค.ศ. 1919", "ค.ศ. 1945", "ค.ศ. 1955", "ค.ศ. 1960"], answer: "ค.ศ. 1945" },
+            { question: "สำนักงานใหญ่ขององค์การสหประชาชาติ (UN) ตั้งอยู่ที่ประเทศใด", choices: ["ฝรั่งเศส", "อังกฤษ", "สหรัฐอเมริกา", "สวิตเซอร์แลนด์"], answer: "สหรัฐอเมริกา" },
+            { question: "กองทุนการเงินระหว่างประเทศ (IMF) มีหน้าที่หลักคืออะไร", choices: ["ส่งเสริมสิทธิมนุษยชน", "ควบคุมตลาดหุ้นโลก", "ให้กู้ยืมเงินแก่ประเทศที่ขาดดุลการชำระเงิน", "กำหนดอัตราดอกเบี้ยโลก"], answer: "ให้กู้ยืมเงินแก่ประเทศที่ขาดดุลการชำระเงิน" },
+            { question: "องค์การใดที่ทำหน้าที่ดูแลสุขภาพประชากรโลก", choices: ["WHO", "ILO", "FAO", "UNICEF"], answer: "WHO" },
+            { question: "สมาคมประชาชาติแห่งเอเชียตะวันออกเฉียงใต้ (อาเซียน) มีประเทศผู้ก่อตั้งกี่ประเทศ", choices: ["5 ประเทศ", "6 ประเทศ", "7 ประเทศ", "10 ประเทศ"], answer: "5 ประเทศ" },
+            { question: "องค์การใดเป็นหน่วยงานพิเศษของ UN ที่ดูแลด้านแรงงานและสิทธิแรงงาน", choices: ["FAO", "WHO", "ILO", "UNESCO"], answer: "ILO" },
+            { question: "กองทุนเด็กแห่งสหประชาชาติ (UNICEF) มีภารกิจสำคัญคืออะไร", choices: ["ส่งเสริมการศึกษาเด็กและเยาวชน", "ให้เงินกู้แก่รัฐบาล", "พัฒนาเทคโนโลยีสารสนเทศ", "ดูแลราคาสินค้าเกษตร"], answer: "ส่งเสริมการศึกษาเด็กและเยาวชน" },
+            { question: "องค์การการค้าโลก (WTO) มีหน้าที่หลักคืออะไร", choices: ["ส่งเสริมการค้าเสรีระหว่างประเทศ", "กำหนดค่าเงินระหว่างประเทศ", "ควบคุมอาวุธ", "จัดการเรื่องสิ่งแวดล้อมโลก"], answer: "ส่งเสริมการค้าเสรีระหว่างประเทศ" },
+            { question: "องค์การใดที่ไม่ใช่องค์กรระหว่างประเทศ", choices: ["ASEAN", "NATO", "กาชาดสากล", "กระทรวงการต่างประเทศไทย"], answer: "กระทรวงการต่างประเทศไทย" },
+            { question: "“ยูเนสโก” (UNESCO) มีบทบาทสำคัญด้านใด", choices: ["การศึกษา วิทยาศาสตร์ และวัฒนธรรม", "การแพทย์และสาธารณสุข", "การค้าและการลงทุน", "ความมั่นคงทางทหาร"], answer: "การศึกษา วิทยาศาสตร์ และวัฒนธรรม" }
+        ];
+
+        let timerInterval;
+        let remainingTime;
+        let currentLevel;
+        let usedQuestions = [];
+        let currentQuestionIndex;
+
+        const mainPage = document.getElementById('main-page');
+        const mainPageStartButton = document.getElementById('main-page-start-button');
+        const gameContainer = document.getElementById('game-container');
+
+        const timerBarContainer = document.getElementById('timer-bar-container');
+        const timerBarFill = document.getElementById('timer-bar-fill');
+        const timerBarText = document.getElementById('timer-bar-text');
+
+        const levelVisualContainer = document.getElementById('level-visual-container');
+        const questionTextEl = document.getElementById('question-text');
+        const choicesContainerEl = document.getElementById('choices-container');
+        const gameMessageEl = document.getElementById('game-message');
+        const resultModal = document.getElementById('result-modal');
+        const resultTitleEl = document.getElementById('result-title');
+        const resultMessageEl = document.getElementById('result-message');
+        const playAgainButton = document.getElementById('play-again-button');
+        const backToMainButton = document.getElementById('back-to-main-button');
+        const lightningOverlay = document.getElementById('lightning-overlay');
+
+        const MAX_TIME = 120;
+        
+        const bgSoundEl = () => document.getElementById('bg-sound');
+        const muteToggleBtn = document.getElementById('mute-toggle');
+        const unmuteHint = document.getElementById('unmute-hint');
+
+        // Function to trigger the lightning effect
+        function triggerLightning() {
+            lightningOverlay.classList.add('flash');
+            setTimeout(() => {
+                lightningOverlay.classList.remove('flash');
+            }, 100);
+        }
+
+        // Function to create confetti effect
+        function createConfetti() {
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = `${Math.random() * 100}vw`;
+                confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 75%)`;
+                document.body.appendChild(confetti);
+                setTimeout(() => {
+                    confetti.remove();
+                }, 2000);
+            }
+        }
+        
+        function showUnmuteHint() {
+            if (unmuteHint) unmuteHint.classList.remove('hidden');
+        }
+
+        // Function to start the game
+        function startGame() {
+            mainPage.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            resultModal.classList.add('hidden');
+            gameMessageEl.textContent = '';
+            
+            const bgSound = document.getElementById('bg-sound');
+            // เปิดเสียงเมื่อกดเริ่มเกม
+            bgSound.volume = 0.6;
+            bgSound.currentTime = 0;
+            bgSound.muted = false; // ปิด mute
+            bgSound.play().catch(err => {
+                console.warn('ไม่สามารถเล่นเสียงอัตโนมัติ:', err);
+                showUnmuteHint(); // ถ้าเบราว์เซอร์บล็อกไว้
+                muteToggleBtn.textContent = '🔇 เสียงปิด';
+            });
+            
+            remainingTime = MAX_TIME;
+            currentLevel = 0;
+            usedQuestions = [];
+            
+            updateLevelDisplay();
+            updateTimerDisplay();
+            startTimer();
+            loadNextQuestion();
+        }
+
+        // Function to start the timer
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                remainingTime--;
+                updateTimerDisplay();
+
+                if (remainingTime <= 0) {
+                    clearInterval(timerInterval);
+                    endGame("หมดเวลา!");
+                }
+            }, 1000);
+        }
+
+        // Function to update the timer display (both bar and text)
+        function updateTimerDisplay() {
+            const percentage = (remainingTime / MAX_TIME) * 100;
+            timerBarFill.style.width = `${percentage}%`;
+            timerBarText.textContent = `${remainingTime} วินาที`;
+
+            // Change timer bar color based on remaining time
+            if (percentage > 50) {
+                timerBarFill.className = 'absolute top-0 left-0 h-full bg-green-500 transition-colors duration-500 rounded-full z-10';
+            } else if (percentage > 25) {
+                timerBarFill.className = 'absolute top-0 left-0 h-full bg-yellow-500 transition-colors duration-500 rounded-full z-10';
+            } else {
+                timerBarFill.className = 'absolute top-0 left-0 h-full bg-red-500 transition-colors duration-500 rounded-full z-10';
+            }
+        }
+
+        // Function to update the visual level display
+        function updateLevelDisplay() {
+            levelVisualContainer.innerHTML = ''; // Clear existing elements
+
+            for (let i = 1; i <= 10; i++) {
+                const row = document.createElement('div');
+                const isActive = i <= currentLevel;
+                row.className = `level-row ${isActive ? 'active' : ''}`;
+                row.innerHTML = `<span class="level-number">${i}</span> <span class="level-circle ${isActive ? 'active' : ''}">🟢</span>`;
+                levelVisualContainer.appendChild(row);
+            }
+
+            // Add the base line at the end
+            const levelBase = document.createElement('div');
+            levelBase.className = 'level-base';
+            levelVisualContainer.appendChild(levelBase);
+        }
+        
+        // Function to shuffle an array using Fisher-Yates shuffle
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Function to get a new, unused question
+        function getRandomQuestion() {
+            const availableQuestions = questions.filter(q => !usedQuestions.includes(q.question));
+            if (availableQuestions.length === 0) {
+                usedQuestions = [];
+                return getRandomQuestion();
+            }
+            const randomIndex = Math.floor(Math.random() * availableQuestions.length);
+            const questionObj = availableQuestions[randomIndex];
+            usedQuestions.push(questionObj.question);
+            return questionObj;
+        }
+
+        // Function to load the next question
+        function loadNextQuestion() {
+            if (currentLevel >= 10) {
+                clearInterval(timerInterval);
+                endGame("คุณชนะแล้ว!");
+                return;
+            }
+
+            const questionObj = getRandomQuestion();
+            questionTextEl.textContent = questionObj.question;
+            currentQuestionIndex = questions.findIndex(q => q.question === questionObj.question);
+            
+            choicesContainerEl.innerHTML = '';
+
+            // Shuffle the answer choices using the improved Fisher-Yates method
+            shuffleArray(questionObj.choices).forEach(choice => {
+                const button = document.createElement('button');
+                button.textContent = choice;
+                button.className = "bg-slate-600 hover:bg-slate-500 text-gray-200 font-medium py-4 px-6 rounded-xl shadow-lg transition duration-300 transform hover:scale-105 active:scale-95 w-full text-left";
+                button.onclick = () => checkAnswer(choice);
+                choicesContainerEl.appendChild(button);
+            });
+        }
+
+        // Function to check the selected answer
+        function checkAnswer(selectedChoice) {
+            // Disable all buttons to prevent multiple clicks
+            const choiceButtons = choicesContainerEl.querySelectorAll('button');
+            choiceButtons.forEach(button => {
+                button.disabled = true;
+                button.classList.add('cursor-not-allowed', 'opacity-50');
+            });
+
+            triggerLightning();
+            const correctAnswer = questions[currentQuestionIndex].answer;
+            if (selectedChoice === correctAnswer) {
+                currentLevel++;
+                gameMessageEl.textContent = "✅ ถูกต้อง!";
+                updateLevelDisplay();
+                setTimeout(loadNextQuestion, 1000);
+            } else {
+                gameMessageEl.textContent = "❌ ผิด! กลับไปเริ่มต้นใหม่!";
+                setTimeout(() => {
+                    currentLevel = 0;
+                    updateLevelDisplay();
+                    loadNextQuestion();
+                }, 1500);
+            }
+        }
+
+        // Function to stop the background sound
+        function stopBackgroundSound() {
+            const bgSound = bgSoundEl();
+            if (bgSound) {
+                bgSound.pause();
+                bgSound.currentTime = 0; // Reset to the beginning
+            }
+        }
+
+        // Function to handle the end of the game
+        function endGame(message) {
+            clearInterval(timerInterval);
+            choicesContainerEl.innerHTML = ''; // Clear all buttons
+            stopBackgroundSound(); // 🛑 Stop the sound when the game ends
+            resultModal.classList.remove('hidden');
+            if (message.includes("ชนะ")) {
+                resultTitleEl.textContent = "🥳 ยินดีด้วย!";
+                createConfetti();
+            } else {
+                resultTitleEl.textContent = "😔 จบเกม!";
+            }
+            resultMessageEl.textContent = message;
+        }
+
+        // Function to return to the main page
+        function returnToMainPage() {
+            clearInterval(timerInterval);
+            gameContainer.classList.add('hidden');
+            mainPage.classList.remove('hidden');
+            resultModal.classList.add('hidden');
+        }
+
+        // Event listeners
+        mainPageStartButton.addEventListener('click', startGame);
+        playAgainButton.addEventListener('click', startGame); // Reset game and play again
+        backToMainButton.addEventListener('click', returnToMainPage);
+        
+        if (muteToggleBtn) {
+            muteToggleBtn.addEventListener('click', () => {
+                const audio = bgSoundEl();
+                audio.muted = !audio.muted;
+                muteToggleBtn.textContent = audio.muted ? '🔇 เสียงปิด' : '🔊 เสียงเปิด';
+                if (!audio.muted && audio.paused) {
+                    audio.play().catch(() => {
+                        console.warn('ไม่สามารถเล่นเสียงอัตโนมัติ:');
+                        audio.muted = true;
+                        muteToggleBtn.textContent = '🔇 เสียงปิด';
+                    });
+                }
+                if (!audio.muted && unmuteHint) unmuteHint.classList.add('hidden');
+            });
+        }
+
+
+        // Initial setup
+        document.addEventListener('DOMContentLoaded', () => {
+            // ไม่ต้อง mute เสียงตั้งแต่แรกแล้ว
+            const audio = bgSoundEl();
+            audio.volume = 0.6;
+            updateLevelDisplay();
+        });
+    </script>
+</body>
+</html>
